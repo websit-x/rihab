@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>✦ دار رحاب ✦</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#06181c;color:#fff1d6;font-family:Tajawal,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
+.screen{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 45%,#12474a,#06181c 70%);overflow:auto}
+.big{font-family:Amiri,serif;font-size:clamp(1.4rem,5vw,2.3rem);line-height:1.8}
+.btn{border:0;cursor:pointer;border-radius:999px;padding:.7em 2.2em;font-size:1.1rem;color:#3a1c08;background:linear-gradient(135deg,#fff1d6,#e9b872 60%,#c98443)}
+.link{background:none;border:0;text-decoration:underline;opacity:.75;cursor:pointer}
+#hint{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:7px 16px;border-radius:999px;background:rgba(6,30,34,.75);border:1px solid rgba(233,184,114,.4);text-align:center;z-index:10}
+#hint:empty{display:none}
+#take{position:fixed;bottom:26px;right:26px;z-index:12}
+#stick{position:fixed;z-index:11;left:22px;bottom:22px;width:128px;height:128px;border-radius:50%;background:rgba(233,184,114,.14);border:2px solid rgba(233,184,114,.4);touch-action:none}
+#knob{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1d6,#c98443);pointer-events:none}
+#modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:12px;background:rgba(2,10,12,.7)}
+.paper{width:min(94vw,480px);max-height:94dvh;overflow:auto;padding:20px;border-radius:12px;color:#3b2a1d;background:linear-gradient(#fbf3e4,#f1e2c8);text-align:center;font-family:Amiri,serif;line-height:1.8}
+.paper h2{font-family:'Aref Ruqaa',serif;color:#8a3a2b}
+.paper small{display:block;opacity:.75;margin-bottom:10px}
+.ans{display:block;width:100%;margin:8px 0;padding:.5em;border-radius:12px;border:1px solid #c98443;background:#fff8;cursor:pointer;color:#3b2a1d}
+.ok{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:1.25rem;cursor:pointer}
+.ok input{width:26px;height:26px;accent-color:#8a3a2b}
+.shake{animation:s .35s}@keyframes s{25%{translate:-8px}75%{translate:8px}}
+#dark{position:fixed;inset:0;z-index:20;background:#000;opacity:0;pointer-events:none;transition:opacity 1s}
+</style>
+</head>
+<body>
+<section class="screen" id="gate">
+  <p class="big">هناك شيء صغير لكِ، <b style="color:#e9b872">رحاب</b>… وفيه شيء مني</p>
+  <p>ارفعي الصوت، واقلبي الهاتف 📱</p>
+  <button class="btn" id="start">ابدئي الرحلة ✦</button>
+</section>
+<section class="screen" id="rotate" hidden style="z-index:50">
+  <p class="big">اقلبي الهاتف كأنك تلعبي 📱</p>
+  <button class="link" id="stay">كملي هكذا</button>
+</section>
+<div id="hint"></div>
+<div id="stick" hidden><div id="knob"></div></div>
+<button class="btn" id="take" hidden>خذي الورقة 📜</button>
+<div id="modal" hidden><div class="paper" id="paper">
+  <h2>قوانين الدخول</h2>
+  <small>صنع من طرف يوسف (شيكور الغني عن التعريف)</small>
+  <div id="quiz"><p><b>يوسف شا ميبغيش يشوف؟</b></p>
+    <button class="ans">رحاب فرحانة</button><button class="ans">رحاب تقرا</button><button class="ans" data-ok>رحاب تبكي</button>
+    <p id="wrong"></p></div>
+  <div id="rules" hidden><p>املا مكلله و منقبلكش تبكي خطرش دموعك غاليين</p><div id="boxes"></div></div>
+</div></div>
+<div id="dark"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const NEXT='museum.html';
+const RULES=['موافقة','غاليين بزاااف','بزاااااف','و يوسف فقير 😂'];
+const $=s=>document.querySelector(s);
+if(!window.THREE){ $('#gate').innerHTML='<p class="big">لازم أنترنت، عاودي فتح الصفحة.</p>'; return; }
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({antialias:true}); }
+catch(e){ $('#gate').innerHTML='<p class="big">المتصفح ما يدعمش 3D، جربي Chrome.</p><a class="btn" href="'+NEXT+'">دخول</a>'; return; }
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5)); renderer.setSize(innerWidth,innerHeight);
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b1c33); scene.fog=new THREE.FogExp2(0x0b1c33,.018);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,120);
+scene.add(new THREE.HemisphereLight(0xbcd0ff,0x23301f,.85));
+const porch=new THREE.PointLight(0xffc98a,1.1,14); porch.position.set(0,3.8,-4.8); scene.add(porch);
+const mat=(c,basic)=>basic?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c});
+function add(p,geo,c,x,y,z,basic){ const m=new THREE.Mesh(geo,mat(c,basic)); m.position.set(x,y,z); p.add(m); return m; }
+const box=(p,w,h,d,c,x,y,z,b)=>add(p,new THREE.BoxGeometry(w,h,d),c,x,y,z,b);
+const cyl=(p,a,b,h,c,x,y,z)=>add(p,new THREE.CylinderGeometry(a,b,h,16),c,x,y,z);
+const ball=(p,r,c,x,y,z,b)=>add(p,new THREE.SphereGeometry(r,16,12),c,x,y,z,b);
+/* الحديقة */
+box(scene,40,.1,40,0x1f4a36,0,-.06,0);
+box(scene,2.2,.02,14,0x9a8a72,0,.01,1);
+for(let i=0;i<10;i++){ const s=i%2?1:-1,z=6-Math.floor(i/2)*2.4; ball(scene,.35,0x2f7a4a,s*1.8,.25,z); ball(scene,.09,[0xff6b8b,0xffd166,0xc9a6ff][i%3],s*1.8,.62,z,true); }
+for(let i=0;i<160;i++) ball(scene,.05,0xfff1d6,(Math.random()-.5)*60,8+Math.random()*18,-25-Math.random()*10,true);
+ball(scene,1.3,0xfff1d6,-11,11,-22,true);
+/* الدار */
+[-1,1].forEach(s=>{ box(scene,4.2,5,.4,0xc9785a,s*3.2,2.5,-6); box(scene,1.3,1.3,.1,0xffd98a,s*3.2,2.4,-5.75,true); box(scene,.08,1.3,.12,0x4a2a1c,s*3.2,2.4,-5.73); box(scene,1.3,.08,.12,0x4a2a1c,s*3.2,2.4,-5.73); box(scene,.18,3.5,.5,0xe9b872,s*1.12,1.75,-6); });
+box(scene,2.2,1.6,.4,0xc9785a,0,4.2,-6); box(scene,2.4,.18,.5,0xe9b872,0,3.45,-6);
+const roof=add(scene,new THREE.ConeGeometry(7.6,2.6,4),0x6b2f3a,0,6.3,-7.6); roof.rotation.y=Math.PI/4; roof.scale.z=.45;
+box(scene,2.1,3.4,.1,0xffc773,0,1.7,-8.6,true);
+const door=new THREE.Group(); door.position.set(-1.02,0,-5.95); scene.add(door);
+box(door,2.04,3.36,.12,0x6b3d24,1.02,1.68,0); ball(door,.08,0xe9b872,1.75,1.6,.12);
+/* الشخصيات */
+function label(text){ const c=document.createElement('canvas'); c.width=256;c.height=80; const g=c.getContext('2d'); g.font='bold 40px Tajawal,sans-serif'; g.textAlign='center'; g.direction='rtl'; g.fillStyle='#fff1d6'; g.fillText(text,128,52); const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false})); s.scale.set(1.4,.44,1); return s; }
+function person(color,female,name){
+  const g=new THREE.Group(); scene.add(g);
+  const legs=[-.15,.15].map(x=>{ const p=new THREE.Group(); p.position.set(x,.95,0); g.add(p); cyl(p,.1,.09,.9,0x241c33,0,-.45,0); box(p,.18,.1,.3,0x120c1c,0,-.9,.06); return p; });
+  if(female){ cyl(g,.2,.46,1,color,0,1.12,0); ball(g,.22,color,0,1.6,0); } else { cyl(g,.29,.23,.85,color,0,1.3,0); ball(g,.29,color,0,1.68,0).scale.y=.45; }
+  ball(g,.27,0xf0c3a4,0,2.08,0);
+  const hc=female?0x2a161a:0x17101c;
+  add(g,new THREE.SphereGeometry(.29,16,12,0,Math.PI*2,0,Math.PI*.55),hc,0,2.11,-.025).rotation.x=-.25;
+  if(female) ball(g,.25,hc,0,1.91,-.12).scale.set(1.05,1.35,.7);
+  [-.09,.09].forEach(x=>ball(g,.032,0x1a1010,x,2.09,.255,true));
+  const arms=[-.34,.34].map(x=>{ const p=new THREE.Group(); p.position.set(x,1.68,0); g.add(p); cyl(p,.065,.055,.66,color,0,-.33,0); ball(p,.075,0xf0c3a4,0,-.7,0); return p; });
+  if(name){ const l=label(name); l.position.y=2.7; g.add(l); }
+  g.userData={legs,arms}; return g;
+}
+const rihab=person(0xff8fab,true,''); rihab.position.set(0,0,5); rihab.rotation.y=Math.PI;
+const youssef=person(0xc4182f,false,'يوسف'); youssef.position.set(1.9,0,-4.4);
+const sheet=box(youssef,.42,.56,.03,0xfbf3e4,0,1.45,.6,true);
+/* الحالة والتحكم */
+let state='gate', joy={x:0,y:0}, keys={}, T=0, stay=false, gone=false, way=0;
+const say=t=>$('#hint').textContent=t;
+const music=new Audio('music1.mp3'); music.loop=true; music.volume=.65;
+$('#start').onclick=()=>{
+  music.play().catch(()=>{});
+  const el=document.documentElement;
+  if(el.requestFullscreen) el.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
+  $('#gate').hidden=true; $('#stick').hidden=false; state='walk'; say('كاين واحد يستنى فيك قدّام الباب 🕹️'); rot();
+};
+function rot(){ $('#rotate').hidden=stay||state==='gate'||innerWidth>innerHeight; }
+$('#stay').onclick=()=>{ stay=true; rot(); };
+const stick=$('#stick'), knob=$('#knob'); let sid=null;
+function move(e){ const r=stick.getBoundingClientRect(); let x=(e.clientX-r.left-r.width/2)/44,y=(e.clientY-r.top-r.height/2)/44; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} joy={x,y}; knob.style.transform=`translate(${x*40}px,${y*40}px)`; }
+stick.onpointerdown=e=>{ sid=e.pointerId; stick.setPointerCapture(sid); move(e); };
+stick.onpointermove=e=>{ if(e.pointerId===sid) move(e); };
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{ sid=null; joy={x:0,y:0}; knob.style.transform=''; };
+addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
+$('#take').onclick=()=>{ state='paper'; $('#take').hidden=true; $('#stick').hidden=true; $('#modal').hidden=false; say(''); joy={x:0,y:0}; keys={}; };
+document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>{
+  if('ok' in b.dataset){ $('#quiz').hidden=true; $('#rules').hidden=false; rule(0); }
+  else { $('#wrong').textContent='لا، ماشي هادي 🙈'; const p=$('#paper'); p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake'); }
+});
+function rule(i){
+  const l=document.createElement('label'); l.className='ok';
+  const c=document.createElement('input'); c.type='checkbox';
+  l.append(c,RULES[i]); $('#boxes').append(l); l.scrollIntoView({block:'nearest'});
+  c.onchange=()=>{ c.checked=true; c.disabled=true;
+    if(i+1<RULES.length) rule(i+1);
+    else setTimeout(()=>{ $('#modal').hidden=true; sheet.visible=false; state='open'; way=0; T=0; say('تفضلي 🤍'); },700); };
+}
+function walk(p,on){ const [a,b]=p.userData.legs,s=on?Math.sin(T*9)*.5:0; a.rotation.x+=(s-a.rotation.x)*.3; b.rotation.x+=(-s-b.rotation.x)*.3; }
+const spots=[new THREE.Vector3(0,0,-3.8),new THREE.Vector3(0,0,-7.6)];
+const clock=new THREE.Clock(), cam=new THREE.Vector3();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05); T+=dt;
+  const p=rihab.position; let moving=false;
+  if(state==='walk'){
+    let x=joy.x+((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0), y=joy.y+((keys.ArrowDown||keys.KeyS)?1:0)-((keys.ArrowUp||keys.KeyW)?1:0);
+    const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;}
+    if(l>.12){ moving=true; p.x=Math.max(-5,Math.min(5,p.x+x*4*dt)); p.z=Math.max(-4.8,Math.min(7,p.z+y*4*dt)); rihab.rotation.y=Math.atan2(x,y); }
+    const dx=p.x-youssef.position.x,dz=p.z-youssef.position.z,d=Math.hypot(dx,dz);
+    if(d&&d<1.1){ p.x=youssef.position.x+dx/d*1.1; p.z=youssef.position.z+dz/d*1.1; }
+    $('#take').hidden=d>2.4;
+  }
+  youssef.rotation.y=Math.atan2(p.x-youssef.position.x,p.z-youssef.position.z);
+  youssef.userData.arms[0].rotation.x=youssef.userData.arms[1].rotation.x=sheet.visible?-1.1:0;
+  if(state==='open'){
+    door.rotation.y+=(1.75-door.rotation.y)*.05;
+    youssef.rotation.y=-.5; youssef.userData.arms[0].rotation.set(0,0,-1.5-Math.sin(T*5)*.15); /* يشير لها بالدخول */
+    if(T>1.6){ const t=spots[way], dx=t.x-p.x, dz=t.z-p.z, d=Math.hypot(dx,dz);
+      if(d>.1){ moving=true; const k=Math.min(1,2.4*dt/d); p.x+=dx*k; p.z+=dz*k; rihab.rotation.y=Math.atan2(dx,dz); }
+      else if(way===0) way=1;
+      if(!gone&&p.z<-5.6){ gone=true; $('#dark').style.opacity=1; try{ sessionStorage.setItem('t',music.currentTime); }catch(e){} setTimeout(()=>location.href=NEXT,1100); }
+    }
+  }
+  walk(rihab,moving);
+  cam.set(p.x*.5,3.3,Math.max(-.5,p.z+5.5)); camera.position.lerp(cam,.08); camera.lookAt(p.x*.3,1.7,Math.max(-6,p.z-3));
+  renderer.render(scene,camera);
+}
+camera.position.set(0,3.3,10.5); loop();
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); rot(); });
+})();
+</script>
+</body>
+</html>
