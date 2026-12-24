@@ -28,6 +28,8 @@ canvas{display:block;position:fixed;inset:0;touch-action:none}
 .ok{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:1.25rem;cursor:pointer}
 .ok input{width:26px;height:26px;accent-color:#8a3a2b}
 .shake{animation:s .35s}@keyframes s{25%{translate:-8px}75%{translate:8px}}
+#memory{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:12px;background:rgba(2,10,12,.7)}
+#memory p{font-size:1.5rem;margin:10px 0 16px}
 #dark{position:fixed;inset:0;z-index:20;background:#000;opacity:0;pointer-events:none;transition:opacity 1s}
 </style>
 </head>
@@ -50,14 +52,20 @@ canvas{display:block;position:fixed;inset:0;touch-action:none}
   <div id="quiz"><p><b>يوسف شا ميبغيش يشوف؟</b></p>
     <button class="ans">رحاب فرحانة</button><button class="ans">رحاب تقرا</button><button class="ans" data-ok>رحاب تبكي</button>
     <p id="wrong"></p></div>
+  <div id="lock" hidden><p><b>هادا منزل مسموح للدخول غير للكبار</b></p><p>مؤقت حتى 31 ديسمبر ⏳</p><p id="count" style="font-size:1.6rem"></p></div>
   <div id="rules" hidden><p>املا مكلله و منقبلكش تبكي خطرش دموعك غاليين</p><div id="boxes"></div></div>
 </div></div>
+<div id="memory" hidden><div class="paper"><h2 id="memTitle"></h2><p id="memText"></p><button class="btn" id="memClose">خبّيها 🤍</button></div></div>
 <div id="dark"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (()=>{
 'use strict';
-const NEXT='https://websit-x.github.io/-/';
+const NEXT='https://websit-x.github.io/-/ishtiamal.html';
+/* الذكريات: مفتاح لكل ذكرى */
+const MEMORIES=['لاكي تخمي باش نولو راكي غير تنومي 😂😂','دخليهله فل كرطابل 😂😂','حطاب مقسم شمس'];
+const UNLOCK=Date.parse('2026-12-31T00:00:00+01:00'); // منتصف الليل بتوقيت الجزائر
+const TEST=/[?&]test/.test(location.search); // للتجربة: زيد ?test في آخر الرابط
 const RULES=['موافقة','غاليين بزاااف','بزاااااف','و يوسف فقير 😂'];
 const $=s=>document.querySelector(s);
 if(!window.THREE){ $('#gate').innerHTML='<p class="big">لازم أنترنت، عاودي فتح الصفحة.</p>'; return; }
@@ -106,6 +114,15 @@ function person(color,female,name){
 const rihab=person(0xff8fab,true,''); rihab.position.set(0,0,5); rihab.rotation.y=Math.PI;
 const youssef=person(0xc4182f,false,'يوسف'); youssef.position.set(1.9,0,-4.4);
 const sheet=box(youssef,.42,.56,.03,0xfbf3e4,0,1.45,.6,true);
+/* المفاتيح (كل واحد وراه شجيرة) */
+const keysObj=[[-4.5,-3.8],[4.6,1.2],[-4.2,6]].map(([x,z])=>{
+  const k=new THREE.Group(); k.position.set(x,1.1,z); scene.add(k);
+  add(k,new THREE.TorusGeometry(.18,.06,8,20),0xffd966,0,.25,0,true); box(k,.08,.5,.08,0xffd966,0,-.15,0,true); box(k,.18,.07,.08,0xffd966,.11,-.3,0,true); box(k,.14,.07,.08,0xffd966,.09,-.15,0,true);
+  ball(scene,.55,0x2f7a4a,x,.35,z+.55);
+  return k;
+});
+let found=0;
+const task=()=>say(found<3?`لقّي المفاتيح الثلاثة 🗝️ ${found}/3`:'روحي عند يوسف قدّام الباب 🤍');
 /* الحالة والتحكم */
 let state='gate', joy={x:0,y:0}, keys={}, T=0, stay=false, gone=false, way=0;
 const say=t=>$('#hint').textContent=t;
@@ -114,7 +131,7 @@ $('#start').onclick=()=>{
   music.play().catch(()=>{});
   const el=document.documentElement;
   if(el.requestFullscreen) el.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
-  $('#gate').hidden=true; $('#stick').hidden=false; state='walk'; say('كاين واحد يستنى فيك قدّام الباب 🕹️'); rot();
+  $('#gate').hidden=true; $('#stick').hidden=false; state='walk'; task(); rot();
 };
 function rot(){ $('#rotate').hidden=stay||state==='gate'||innerWidth>innerHeight; }
 $('#stay').onclick=()=>{ stay=true; rot(); };
@@ -124,6 +141,7 @@ stick.onpointerdown=e=>{ sid=e.pointerId; stick.setPointerCapture(sid); move(e);
 stick.onpointermove=e=>{ if(e.pointerId===sid) move(e); };
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{ sid=null; joy={x:0,y:0}; knob.style.transform=''; };
 addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
+$('#memClose').onclick=()=>{ $('#memory').hidden=true; state='walk'; task(); };
 $('#take').onclick=()=>{ state='paper'; $('#take').hidden=true; $('#stick').hidden=true; $('#modal').hidden=false; say(''); joy={x:0,y:0}; keys={}; };
 document.querySelectorAll('.ans').forEach(b=>b.onclick=()=>{
   if('ok' in b.dataset){ $('#quiz').hidden=true; $('#rules').hidden=false; rule(0); }
@@ -135,7 +153,20 @@ function rule(i){
   l.append(c,RULES[i]); $('#boxes').append(l); l.scrollIntoView({block:'nearest'});
   c.onchange=()=>{ c.checked=true; c.disabled=true;
     if(i+1<RULES.length) rule(i+1);
-    else setTimeout(()=>{ $('#modal').hidden=true; sheet.visible=false; state='open'; way=0; T=0; say('تفضلي 🤍'); },700); };
+    else setTimeout(lock,700); };
+}
+function enter(){ $('#modal').hidden=true; sheet.visible=false; state='open'; way=0; T=0; say('تفضلي 🤍'); }
+function lock(){
+  $('#rules').hidden=true; $('#lock').hidden=false;
+  const open=TEST||Date.now()>=UNLOCK;
+  if(open){ $('#count').textContent=''; setTimeout(enter,3000); return; }
+  const tick=()=>{
+    let t=Math.max(0,Math.ceil((UNLOCK-Date.now())/1000));
+    if(!t){ clearInterval(id); enter(); return; }
+    const d=t/86400|0, h=t%86400/3600|0, m=t%3600/60|0, sec=t%60, z=n=>String(n).padStart(2,'0');
+    $('#count').textContent=`${d} يوم و ${z(h)}:${z(m)}:${z(sec)}`;
+  };
+  const id=setInterval(tick,500); tick();
 }
 function walk(p,on){ const [a,b]=p.userData.legs,s=on?Math.sin(T*9)*.5:0; a.rotation.x+=(s-a.rotation.x)*.3; b.rotation.x+=(-s-b.rotation.x)*.3; }
 const spots=[new THREE.Vector3(0,0,-3.8),new THREE.Vector3(0,0,-7.6)];
@@ -150,8 +181,14 @@ function loop(){
     if(l>.12){ moving=true; p.x=Math.max(-5,Math.min(5,p.x+x*4*dt)); p.z=Math.max(-4.8,Math.min(7,p.z+y*4*dt)); rihab.rotation.y=Math.atan2(x,y); }
     const dx=p.x-youssef.position.x,dz=p.z-youssef.position.z,d=Math.hypot(dx,dz);
     if(d&&d<1.1){ p.x=youssef.position.x+dx/d*1.1; p.z=youssef.position.z+dz/d*1.1; }
-    $('#take').hidden=d>2.4;
+    $('#take').hidden=d>2.4||found<3;
+    for(const k of keysObj){
+      if(!k.visible||Math.hypot(p.x-k.position.x,p.z-k.position.z)>.9) continue;
+      k.visible=false; $('#memTitle').textContent=`الذكرى ${['الأولى','الثانية','الثالثة'][found]}`; $('#memText').textContent=MEMORIES[found]; found++;
+      $('#memory').hidden=false; state='memory'; joy={x:0,y:0}; keys={}; knob.style.transform=''; break;
+    }
   }
+  keysObj.forEach((k,i)=>{ k.rotation.y=T*2+i; k.position.y=1.15+Math.sin(T*3+i)*.1; });
   youssef.rotation.y=Math.atan2(p.x-youssef.position.x,p.z-youssef.position.z);
   youssef.userData.arms[0].rotation.x=youssef.userData.arms[1].rotation.x=sheet.visible?-1.1:0;
   if(state==='open'){
